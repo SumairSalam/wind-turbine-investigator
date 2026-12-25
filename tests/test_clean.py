@@ -1,0 +1,91 @@
+"""Tests for investigator.clean, using small hand-made tables."""
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from investigator.clean import (
+    check_regular_10min,
+    clean_status,
+    drop_empty_columns,
+    parse_sensor_times,
+)
+
+
+def make_sensor() -> pd.DataFrame:
+    """Three 10-minute rows, given out of order, with one empty column."""
+    return pd.DataFrame(
+        {
+            "Date and time": ["2017-01-01 00:10:00", "2017-01-01 00:00:00", "2017-01-01 00:20:00"],
+            "Wind speed (m/s)": [5.0, 4.0, 6.0],
+            "Power (kW)": [300.0, 200.0, np.nan],  # one gap: NOT an empty column
+            "Empty sensor": [np.nan, np.nan, np.nan],
+        }
+    )
+
+
+# --- drop_empty_columns (you write this) -----------------------------------
+
+def test_drop_empty_columns_removes_only_all_nan():
+    out = drop_empty_columns(make_sensor())
+    assert "Empty sensor" not in out.columns
+    assert "Power (kW)" in out.columns  # has one NaN, but is not empty
+
+
+def test_drop_empty_columns_does_not_change_input():
+    df = make_sensor()
+    drop_empty_columns(df)
+    assert "Empty sensor" in df.columns
+
+
+# --- parse_sensor_times (you write this) -----------------------------------
+
+def test_parse_sensor_times_makes_sorted_utc_index():
+    out = parse_sensor_times(make_sensor())
+    assert out.index.name == "timestamp"
+    assert str(out.index.tz) == "UTC"
+    assert out.index.is_monotonic_increasing
+    assert "Date and time" not in out.columns
+    assert out["Wind speed (m/s)"].tolist() == [4.0, 5.0, 6.0]  # rows moved with times
+
+
+# --- check_regular_10min ----------------------------------------------------
+
+def test_regular_10min_passes():
+    check_regular_10min(parse_sensor_times(make_sensor()))
+
+
+def test_gap_is_detected():
+    df = parse_sensor_times(make_sensor()).drop(pd.Timestamp("2017-01-01 00:10", tz="UTC"))
+    with pytest.raises(ValueError, match="gaps"):
+        check_regular_10min(df)
+
+
+def test_duplicate_is_detected():
+    df = parse_sensor_times(make_sensor())
+    df = pd.concat([df, df.iloc[[0]]]).sort_index()
+    with pytest.raises(ValueError, match="Duplicate"):
+        check_regular_10min(df)
+
+
+# --- clean_status -----------------------------------------------------------
+
+def make_status() -> pd.DataFrame:
+    return pd.DataFrame(
+        {
+            "Timestamp start": ["2017-01-02 06:55:53", "2017-01-01 10:00:00"],
+            "Timestamp end": ["2017-01-02 06:58:10", "-"],
+            "Duration": ["00:02:17", "-"],
+            "Status": ["Stop", "Informational"],
+        }
+    )
+
+
+def test_clean_status_handles_dash_and_duration():
+    out = clean_status(make_status())
+
+    # sorted by start time: the instant event (Jan 1) comes first
+    assert out["is_instant"].tolist() == [True, False]
+    assert pd.isna(out.loc[0, "Timestamp end"])
+    assert out.loc[1, "Duration"] == pd.Timedelta(minutes=2, seconds=17)
+    assert str(out["Timestamp start"].dt.tz) == "UTC"
