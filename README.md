@@ -4,7 +4,18 @@ Pick a turbine and a date. A power curve check finds the problem, an AI agent
 investigates it with tools and writes a report, and code fact-checks the
 report's numbers against the data.
 
-**Status:** work in progress. Module 1 (project setup and data loading).
+**Status:** work in progress.
+
+## Progress
+
+- [x] Project setup and data loading: read each turbine's files straight from the ZIP
+- [x] Data cleaning with tests: UTC timestamps, empty columns removed, 10-minute grid checked, status events cleaned
+- [ ] Power curve and problem detection
+- [ ] Investigation agent with fact checks
+- [ ] PostgreSQL storage
+- [ ] Evaluation and results
+- [ ] FastAPI and web page
+- [ ] Docker, CI and deployment
 
 ## Setup
 
@@ -22,6 +33,20 @@ sensor, status = load_turbine(1)  # turbines 1-6
 
 `load_turbine` reads one turbine's sensor and status CSVs straight from the
 ZIP, without unzipping it.
+
+```python
+from investigator.clean import clean_sensor, clean_status
+
+sensor = clean_sensor(sensor)  # UTC time index, empty columns dropped
+status = clean_status(status)  # real times, instant events marked
+```
+
+Run the demo and the tests:
+
+```
+uv run python main.py
+uv run pytest -v
+```
 
 ## Data
 
