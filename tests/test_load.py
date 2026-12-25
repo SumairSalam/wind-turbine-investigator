@@ -61,3 +61,28 @@ def test_real_turbine_1_shape():
     sensor, status = load_turbine(1)
     assert sensor.shape == (52_560, 299)
     assert status.shape == (7_365, 9)
+
+
+# =============================================================================
+# HOW THIS FILE WORKS (explanation notes)
+# =============================================================================
+# Job: prove investigator/load.py works. Run with:  pytest -v
+#
+# Each test follows Arrange -> Act -> Assert:
+#   build a known input -> run the function -> check the result with assert.
+#
+# The tests:
+#   - fake_zip (fixture):  builds a tiny ZIP shaped like the real one (9
+#                          comment lines, then a header starting with "#") in a
+#                          temporary folder (tmp_path) that pytest cleans up.
+#   - test_finds_both_files:           picks the right sensor + status names.
+#   - test_missing_turbine_raises:     turbine 9 -> FileNotFoundError.
+#   - test_header_is_kept_and_cleaned: guards the "#" header trap. If someone
+#                                      switches to comment="#", this goes red.
+#   - test_real_turbine_1_shape:       checks the real numbers (52,560 x 299 and
+#                                      7,365 x 9). @skipif skips it when the
+#                                      ZIP is missing, e.g. on GitHub.
+#
+# Why a fake ZIP? We know the exact right answer, it runs in under a second,
+# and it works anywhere, even without the real data.
+# =============================================================================

@@ -89,3 +89,30 @@ def test_clean_status_handles_dash_and_duration():
     assert pd.isna(out.loc[0, "Timestamp end"])
     assert out.loc[1, "Duration"] == pd.Timedelta(minutes=2, seconds=17)
     assert str(out["Timestamp start"].dt.tz) == "UTC"
+
+
+# =============================================================================
+# HOW THIS FILE WORKS (explanation notes)
+# =============================================================================
+# Job: prove investigator/clean.py works, using tiny hand-made tables.
+# Run with:  pytest tests/test_clean.py -v
+#
+# make_sensor(): 3 rows, deliberately OUT of time order, with one completely
+# empty column and one column (Power) that has just one gap.
+#
+# The tests:
+#   - drop_empty_columns: removes only the all-empty column, keeps Power,
+#                         and does not change the original table.
+#   - parse_sensor_times: index is named "timestamp", is UTC, is sorted, the
+#                         old text column is gone, and the data rows moved
+#                         together with their times.
+#   - check_regular_10min: passes on clean data; raises ValueError when a row
+#                          is removed (gap) or copied (duplicate).
+#                          pytest.raises(..., match="gaps") also checks the
+#                          error message text.
+#   - clean_status: "-" becomes missing, is_instant is True for it, Duration
+#                   is 2 min 17 s for the normal event, times are UTC.
+#
+# Why small tables? With 3 rows you KNOW the right answer, so a wrong result is
+# obvious. The real data (52,560 rows) is checked separately.
+# =============================================================================

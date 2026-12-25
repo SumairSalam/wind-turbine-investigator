@@ -65,3 +65,45 @@ def clean_status(df: pd.DataFrame) -> pd.DataFrame:
     df["Duration"] = df["Timestamp end"] - df["Timestamp start"]
 
     return df.sort_values("Timestamp start").reset_index(drop=True)
+
+
+# =============================================================================
+# HOW THIS FILE WORKS (explanation notes)
+# =============================================================================
+# Job: make the raw tables from load.py correct and easy to use. Pure pandas,
+# all in memory (no database yet; PostgreSQL comes in a later module).
+#
+# SENSOR flow - clean_sensor(df):
+#   1. parse_sensor_times  -> "Date and time" text becomes real UTC times,
+#                             used as the row label (index), sorted by time.
+#   2. drop_empty_columns  -> remove columns where EVERY value is empty.
+#   3. check_regular_10min -> stop with an error if a time repeats or two rows
+#                             are not exactly 10 minutes apart.
+#
+# STATUS flow - clean_status(df):
+#   1. "-" in "Timestamp end" -> missing (pd.NA). It means a one-moment event.
+#   2. new column is_instant  -> True for those one-moment events.
+#   3. start / end            -> real UTC times (missing end becomes NaT).
+#   4. Duration               -> recomputed as end - start (text "548:13:20"
+#                                was not a usable time type).
+#   5. sort by start time, renumber rows 0, 1, 2...
+#
+# Key ideas:
+#   - df.copy():          never change the caller's table by accident.
+#   - axis=1, how="all":  drop COLUMNS only if ALL values are empty.
+#                         how="any" would wrongly drop Power (628 gaps).
+#   - utc=True:           times are labelled UTC, so no summer-time confusion.
+#   - time as index:      lets you write df.loc["2017-03-05"] for one day.
+#   - .diff():            time between each row and the one before it.
+#   - raise, not fix:     filling gaps silently would invent data.
+#
+# Measured on turbine 1:
+#   sensor 52,560 x 299 -> 52,560 x 161 (137 empty columns dropped, time moved
+#   to the index); no duplicates, no gaps.
+#   status 7,365 x 9 -> 7,365 x 10 (is_instant added); 6,228 instant events,
+#   all "Informational".
+#
+# Interview answer: "Cleaning turns times into a UTC index, drops completely
+# empty columns, checks for a perfect 10-minute grid, and turns the '-' end time
+# in the status log into a proper missing value with an is_instant flag."
+# =============================================================================

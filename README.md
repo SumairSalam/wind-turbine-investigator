@@ -17,6 +17,18 @@ report's numbers against the data.
 - [ ] FastAPI and web page
 - [ ] Docker, CI and deployment
 
+## Power curve
+
+![Turbine 1 power vs wind speed, 2017](docs/power_curve_turbine1.png)
+
+Each dot is one 10-minute average. A healthy turbine follows the S-shaped
+band: no power in very low wind, a steep rise, then flat at its 2050 kW
+maximum. The line of dots along 0 kW at higher wind speeds shows times the
+turbine was stopped despite having wind.
+
+The expected power for each wind speed is the median power in 0.5 m/s wind
+bins, so stopped periods don't drag the definition of "normal" down.
+
 ## Setup
 
 1. Install [uv](https://docs.astral.sh/uv/).
