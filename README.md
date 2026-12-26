@@ -10,7 +10,7 @@ report's numbers against the data.
 
 - [x] Project setup and data loading: read each turbine's files straight from the ZIP
 - [x] Data cleaning with tests: UTC timestamps, empty columns removed, 10-minute grid checked, status events cleaned
-- [ ] Power curve and problem detection
+- [x] Power curve and problem detection: median power per wind bin, flag rows under 50% of expected, group them into events with lost energy
 - [ ] Investigation agent with fact checks
 - [ ] PostgreSQL storage
 - [ ] Evaluation and results
@@ -28,6 +28,24 @@ turbine was stopped despite having wind.
 
 The expected power for each wind speed is the median power in 0.5 m/s wind
 bins, so stopped periods don't drag the definition of "normal" down.
+
+## Problem detection
+
+A 10-minute row is a problem when it made less than half its expected power
+(rows where expected power is under 100 kW are ignored). Neighbouring problem
+rows are grouped into events, and lost energy is (expected - actual) x 1/6 hour.
+
+Turbine 1, 2017:
+
+| | |
+|---|---|
+| Problem rows | 346 (about 58 hours) |
+| Events | 101 (12 lasting 1 hour or more) |
+| Energy lost | 56.8 MWh, about 1% of the 5,578 MWh produced |
+
+The biggest event started on 13 January 2017 at 02:40 UTC and lost about
+15.3 MWh. The turbine's status log shows "Rotor sensor A defective" at 02:37,
+then a "High rotor speed nacelle" stop from 02:42 to 14:10.
 
 ## Setup
 
