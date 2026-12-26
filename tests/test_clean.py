@@ -6,10 +6,12 @@ import pytest
 
 from investigator.clean import (
     check_regular_10min,
+    clean_sensor,
     clean_status,
     drop_empty_columns,
     parse_sensor_times,
 )
+from investigator.load import ZIP_PATH, load_turbine
 
 
 def make_sensor() -> pd.DataFrame:
@@ -91,6 +93,21 @@ def test_clean_status_handles_dash_and_duration():
     assert str(out["Timestamp start"].dt.tz) == "UTC"
 
 
+# --- real data (skipped when the ZIP is missing, e.g. on GitHub) -------------
+
+@pytest.mark.skipif(not ZIP_PATH.exists(), reason="real data not downloaded")
+def test_real_turbine_1_cleaning():
+    sensor, status = load_turbine(1)
+    sensor = clean_sensor(sensor)
+    status = clean_status(status)
+
+    assert sensor.shape == (52_560, 161)          # 137 empty columns gone, time -> index
+    assert str(sensor.index[0]) == "2017-01-01 00:00:00+00:00"
+    assert str(sensor.index[-1]) == "2017-12-31 23:50:00+00:00"
+    assert status.shape == (7_365, 10)            # is_instant added
+    assert status["is_instant"].sum() == 6_228
+
+
 # =============================================================================
 # HOW THIS FILE WORKS (explanation notes)
 # =============================================================================
@@ -112,6 +129,10 @@ def test_clean_status_handles_dash_and_duration():
 #                          error message text.
 #   - clean_status: "-" becomes missing, is_instant is True for it, Duration
 #                   is 2 min 17 s for the normal event, times are UTC.
+#   - test_real_turbine_1_cleaning: runs load -> clean on the REAL data and
+#                   checks the measured numbers (52,560 x 161; full year
+#                   2017; status 7,365 x 10; 6,228 instant events).
+#                   @skipif skips it when the ZIP is missing.
 #
 # Why small tables? With 3 rows you KNOW the right answer, so a wrong result is
 # obvious. The real data (52,560 rows) is checked separately.
